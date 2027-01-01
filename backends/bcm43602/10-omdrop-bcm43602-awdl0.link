@@ -1,0 +1,7 @@
+# systemd's default policy may give awdl0 a new MAC address after its IPv6 address
+# was made from the old one; Apple devices then can't connect.
+[Match]
+OriginalName=awdl0
+
+[Link]
+MACAddressPolicy=none

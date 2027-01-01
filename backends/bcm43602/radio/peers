@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -uo pipefail
+. /usr/lib/omdrop/hook.sh || exit 2
+
+(( $# == 0 )) || die 2 "usage: peers"
+[[ -e /sys/class/net/awdl0 ]] || die 4 "AirDrop's radio is off."
+# The firmware reports no signal strength for these frames.
+python3 -I -c 'import json,sys,time
+try: p=json.load(open(sys.argv[1]))
+except (OSError, ValueError): sys.exit(0)
+for m, v in sorted(p.items()):
+    if time.time() - v.get("last_seen", 0) < 120: print(m, "rssi=?")' "$RUN/peers.json"

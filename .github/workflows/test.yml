@@ -1,0 +1,57 @@
+name: test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule: [{cron: "17 4 * * 1"}]     # distributions change underneath it
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  OWLY_CARD: wlan0 rtw89_8852be 10ec:b852
+  BCM_CARD: wlan0 brcmfmac 14e4:43ba
+jobs:
+  code:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck install.sh tests/*.sh && shellcheck -s bash -e SC2034,SC1091 backends/bcm43602/hook.sh backends/bcm43602/radio/*
+      - run: python3 -m unittest discover -s tests -v
+  ubuntu:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+        card: [OWLY_CARD, BCM_CARD]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq network-manager dbus-user-session && sudo systemctl start NetworkManager && sudo ufw --force enable && sudo ufw allow 22
+      - run: |
+          sudo loginctl enable-linger "$USER"; export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
+          AIRDROP_LINUX_CARD="${{ env[matrix.card] }}" bash tests/cycle.sh
+          ! sudo ufw status | grep 8771
+  distributions:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:12", "debian:13", "fedora:latest", "opensuse/tumbleweed", "archlinux:latest"]
+        card: [OWLY_CARD, BCM_CARD]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: AIRDROP_LINUX_CARD="${{ env[matrix.card] }}" AIRDROP_LINUX_LIBEXEC="${{ startsWith(matrix.image, 'fedora') && '1' || '' }}" bash tests/container.sh ${{ matrix.image }}
+  simulated-radio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq network-manager dbus-user-session tcpdump iw "linux-modules-extra-$(uname -r)" && sudo systemctl start NetworkManager
+      - run: |
+          sudo loginctl enable-linger "$USER"; export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
+          bash tests/hwsim.sh

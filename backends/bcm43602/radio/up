@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -uo pipefail
+. /usr/lib/omdrop/hook.sh || exit 2
+
+(( $# == 0 )) || die 2 "usage: up"; root
+trap 'exit 3' TERM
+halt; beat || die 3 "Could not write AirDrop's run directory."
+env=(-E "OMDROP_CONF=$CONF"); for v in PKEXEC_UID SUDO_UID; do [[ ${!v:-} =~ ^[0-9]{1,10}$ ]] && env+=(-E "$v=${!v}"); done
+: > "$RUN/awdld.log"
+systemd-run --quiet --collect --unit="$UNIT" --description="AirDrop radio (BCM43602)" -p TimeoutStopSec=10 \
+  -p ExecStopPost="/usr/bin/python3 -B $LIB/bcm43602-awdld.py --release" \
+  -p StandardOutput=append:"$RUN/awdld.log" -p StandardError=append:"$RUN/awdld.log" "${env[@]}" \
+  /usr/bin/python3 -B "$LIB/bcm43602-awdld.py" --run-dir "$RUN" --heartbeat "$BEAT" >&2 || die 3 "AirDrop's radio didn't start."
+for _ in {1..80}; do
+  ready && { printf '{"announce":{"count":4,"interval_us":30000,"period_s":5,"plain":false}}\n'; exit 0; }
+  active || { tail -n 5 "$RUN/awdld.log" >&2; exit 3; }
+  sleep 0.25
+done
+tail -n 5 "$RUN/awdld.log" >&2; die 3 "AirDrop's radio didn't come up in time. Try again."

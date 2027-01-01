@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -uo pipefail
+. /usr/lib/omdrop/hook.sh || exit 2
+
+(( $# == 1 )) && [[ $1 =~ ^[1-9][0-9]{0,18}$ ]] || die 2 "usage: tick <seq>"; root
+active || die 4 "AirDrop's radio stopped."
+beat

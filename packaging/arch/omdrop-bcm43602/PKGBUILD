@@ -1,0 +1,20 @@
+# Built by install.sh, which puts this beside the files of backends/bcm43602.
+pkgname=omdrop-bcm43602
+pkgver=0.3.0
+pkgrel=1
+pkgdesc='AirDrop radio backend for Omdrop on the Broadcom BCM43602 (2015-2017 MacBooks), stock driver'
+arch=('any')
+url='https://github.com/j3r4s/airdrop-linux'
+license=('GPL-2.0-only')
+depends=('python' 'iproute2' 'iw' 'networkmanager' 'systemd')
+conflicts=('brcmfmac-awdl-dkms' 'omdrop-owl' 'omdrop-bcm4360' 'omdrop-kait2en-radio')
+options=('!debug')
+package() {
+  cd "$startdir"; local l="$pkgdir/usr/lib/omdrop"
+  install -Dm644 -t "$l" awdl_engine.py awdl_identity.py brcm.py hook.sh
+  install -Dm755 -t "$l" bcm43602-awdld.py
+  install -Dm755 -t "$l/radio" radio/*
+  install -Dm644 -t "$pkgdir/usr/lib/NetworkManager/conf.d" 99-awdl-unmanaged.conf
+  install -Dm644 -t "$pkgdir/usr/lib/systemd/network" 10-omdrop-bcm43602-awdl0.link
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE NOTICE
+}
