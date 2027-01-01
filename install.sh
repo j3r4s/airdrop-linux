@@ -16,7 +16,7 @@
 set -euo pipefail
 umask 022
 
-VERSION=0.3.0
+VERSION=0.3.1
 REPO=j3r4s/airdrop-linux
 
 OMDROP=1.0.2
@@ -31,6 +31,7 @@ OWLY_AUR_COMMIT=fc30f268a1bdc35495c21b4e263e2ac84ad1bcb4
 
 STATE=/var/lib/airdrop-linux          # what we installed, for updates and --uninstall
 HOOKS=/usr/lib/omdrop/radio
+NMCONF=/usr/lib/NetworkManager/conf.d/99-awdl-unmanaged.conf     # comes with the BCM43602 backend
 CARDS_HELP=https://github.com/$REPO#wi-fi-cards
 WORK=
 SELF=${BASH_SOURCE[0]:-}                # empty under `curl | bash`; inside a function it would be "bash"
@@ -327,12 +328,15 @@ install_arch() {
 
 # -------------------------------------------------------------- after the files
 
+nm_conf() { cat "$NMCONF" 2>/dev/null || true; }
+
 reload_services() {
   root systemctl daemon-reload
   root busctl call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig >/dev/null 2>&1 || true
   # An older Owly that is still running: D-Bus starts the new one when it is needed.
   if [[ $BACKEND == owly && ! -e /sys/class/net/awdl0 ]] && systemctl is-active --quiet owlyd; then root systemctl stop owlyd; fi
-  if ((NM)); then root nmcli general reload conf >/dev/null || true; fi
+  # Only for our own change: this applies every other waiting change too, and can drop a connection.
+  if ((NM)) && [[ $(nm_conf) != "$NMCONF_WAS" ]]; then root nmcli general reload conf >/dev/null || true; fi
   root udevadm control --reload 2>/dev/null || true
 }
 
@@ -436,6 +440,7 @@ uninstall() {
   [[ -d $STATE ]] || die "Nothing was installed by this installer on this computer."
   ask "Remove AirDrop for Linux?" || die "Nothing was removed."
   local pkgs=() p keep=0
+  NMCONF_WAS=$(nm_conf)
   NM=0; if systemctl is-active --quiet NetworkManager; then NM=1; fi
   BACKEND=
   if [[ -x /usr/bin/omdrop ]]; then
@@ -558,6 +563,7 @@ main() {
   ask "Install it?" || die "Nothing was installed."
 
   WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
+  NMCONF_WAS=$(nm_conf)
   install_tools
   source_dir
   if [[ $PM == pacman ]]; then install_arch

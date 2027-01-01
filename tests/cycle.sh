@@ -7,8 +7,17 @@ ok() { printf '  ok  %s\n' "$*"; }
 bad() { printf 'FAIL  %s\n' "$*" >&2; exit 1; }
 bcm=0; [[ $AIRDROP_LINUX_CARD != *14e4:43ba* ]] || bcm=1
 
+# Devices that NetworkManager leaves to something else, such as the wired one on a server.
+left_alone() { nmcli -t -f DEVICE,STATE device | grep ':unmanaged$' | grep -v awdl | sort || true; }
+alone=$(left_alone)
+same_network() {
+  sleep 1; [[ $(left_alone) == "$alone" ]] || bad "NetworkManager treats other devices differently now: was ($alone), is ($(left_alone))"
+  ok "NetworkManager leaves the same devices alone"
+}
+
 check() {
   local f j
+  same_network
   for f in /usr/bin/omdrop /usr/lib/omdrop-core/* /usr/bin/owly /usr/lib/omdrop-owl/omdrop-owl /usr/lib/owly/owlyd /usr/libexec/owly/owlyd; do
     [[ -e $f ]] || continue
     if ldd "$f" 2>&1 | grep 'not found' | grep -v 'weak version'; then bad "$f can't load"; fi
@@ -69,3 +78,4 @@ for f in /usr/bin/omdrop /usr/bin/owly /usr/lib/omdrop /usr/lib/omdrop-core /usr
   [[ ! -e $f ]] || bad "$f is still there"
 done
 ok "nothing is left"
+same_network
