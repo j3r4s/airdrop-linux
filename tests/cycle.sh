@@ -11,7 +11,10 @@ bcm=0; [[ $AIRDROP_LINUX_CARD != *14e4:43ba* ]] || bcm=1
 left_alone() { nmcli -t -f DEVICE,STATE device | grep ':unmanaged$' | grep -v awdl | sort || true; }
 alone=$(left_alone)
 same_network() {
-  sleep 1; [[ $(left_alone) == "$alone" ]] || bad "NetworkManager treats other devices differently now: was ($alone), is ($(left_alone))"
+  local d taken=
+  sleep 1
+  while IFS=: read -r d _; do [[ -z $d || ! -e /sys/class/net/$d ]] || taken+=" $d"; done < <(comm -23 <(echo "$alone") <(left_alone))
+  [[ -z $taken ]] || bad "NetworkManager has taken over:$taken"
   ok "NetworkManager leaves the same devices alone"
 }
 
@@ -48,6 +51,7 @@ receiver() {
     [[ $code == 000 ]] || break
     sleep .5
   done
+  nmcli -g GENERAL.STATE device show awdl0 | grep unmanaged || bad "NetworkManager does not leave awdl0 alone"
   systemctl --user stop airdrop-receiver.service; sudo ip link del awdl0
   [[ $code != 000 ]] || bad "the receiver does not answer"
   ok "the receiver answers over TLS (HTTP $code)"
