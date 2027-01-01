@@ -16,7 +16,7 @@
 set -euo pipefail
 umask 022
 
-VERSION=0.3.1
+VERSION=0.3.2
 REPO=j3r4s/airdrop-linux
 
 OMDROP=1.0.2

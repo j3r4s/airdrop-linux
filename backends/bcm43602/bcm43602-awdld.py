@@ -241,6 +241,16 @@ class Daemon(engine.AwdlSoftMacDaemon):
         codes = CHANNELS[self.active_chan][1]
         return {k for k in range(16) if len(seq) >= 2 * k + 2 and seq[2 * k + 1] in codes}
 
+    def build_chanseq_legacy(self):
+        """Our channel in every slot, as a 20 MHz channel, which is what the cell is. Announced any wider, a phone
+        first tries wide transmissions, never gets the card's go-ahead for them, and seems dead for up to a minute."""
+        ch = self.active_chan
+        return bytes([15, 1, 0, 3, 255, 255]) + bytes([0x2B if ch <= 14 else 0x1B, ch]) * 16
+
+    def build_chanseq_opclass(self):
+        ch = self.active_chan                                # operating classes 81 and 115: 20 MHz
+        return bytes([15, 3, 0, 3, 255, 255]) + bytes([ch, 81 if ch <= 14 else 115]) * 16
+
     def sync(self, src, body):
         """Each peer's own clock, from the arrival of its frames. The engine follows one device's clock for
         everybody, and then misses the slots of a peer that is not in step with that device."""

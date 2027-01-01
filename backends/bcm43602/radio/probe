@@ -6,4 +6,4 @@ set -uo pipefail
 hw=false; missing=
 for d in /sys/bus/pci/devices/*; do [[ $(<"$d/vendor") == 0x14e4 && $(<"$d/device") == 0x43ba ]] && { hw=true; drv=$(basename "$(readlink "$d/driver")"); break; }; done
 [[ $hw == true && ${drv:-} != brcmfmac ]] && missing='{"id":"radio","say":"The Wi-Fi driver (brcmfmac) is not loaded."}'
-printf '{"backend":"bcm43602","version":"0.3.1","hooks":1,"hardware":%s,"missing":[%s]}\n' "$hw" "$missing"
+printf '{"backend":"bcm43602","version":"0.3.2","hooks":1,"hardware":%s,"missing":[%s]}\n' "$hw" "$missing"

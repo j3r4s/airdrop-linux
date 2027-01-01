@@ -29,5 +29,14 @@ class WantsAnswer(unittest.TestCase):
             self.assertEqual(awdld.wants_answer(frame(58, bytes([kind]) + b"\0" * 23)), want, kind)
 
 
+class Announcement(unittest.TestCase):
+    def test_channel_is_20_mhz(self):
+        """Announced wider than the cell is, a phone's answers get lost."""
+        for ch, legacy, opclass in ((6, "2b06", "0651"), (36, "1b24", "2473"), (44, "1b2c", "2c73")):
+            d = object.__new__(awdld.Daemon); d.active_chan = ch
+            self.assertEqual(d.build_chanseq_legacy().hex(), "0f010003ffff" + legacy * 16)
+            self.assertEqual(d.build_chanseq_opclass().hex(), "0f030003ffff" + opclass * 16)
+
+
 if __name__ == "__main__":
     unittest.main()

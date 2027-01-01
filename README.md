@@ -57,7 +57,7 @@ Not supported: NixOS and systems with a read-only `/usr` (Silverblue, SteamOS), 
 
 ## What is tested
 
-- **The BCM43602 driver** on one computer, a 2015 MacBook Pro (MacBookPro12,1) with Omarchy, sending to and receiving from an iPhone. It works around a fault where the phone stops answering for up to a minute; the cause isn't known. Whole transfers worked both ways before that workaround was added; since then only the connection has been measured.
+- **The BCM43602 driver** on one computer, a 2015 MacBook Pro (MacBookPro12,1) with Omarchy, sending to and receiving from an iPhone. Version 0.3.2 fixes transfers that got stuck on channels 36 and 44; one photo each way was then sent on channel 36. Large files haven't been tested.
 - **Installing, reinstalling and removing** on every change, on Ubuntu 22.04 and 24.04, Debian 12 and 13, Fedora, openSUSE Tumbleweed and Arch. Those machines have no Wi-Fi card, so this shows that the programs start there, not that files arrive.
 - **Turning AirDrop on and off** with Linux's simulated Wi-Fi card.
 

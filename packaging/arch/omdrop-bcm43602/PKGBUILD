@@ -1,6 +1,6 @@
 # Built by install.sh, which puts this beside the files of backends/bcm43602.
 pkgname=omdrop-bcm43602
-pkgver=0.3.1
+pkgver=0.3.2
 pkgrel=1
 pkgdesc='AirDrop radio backend for Omdrop on the Broadcom BCM43602 (2015-2017 MacBooks), stock driver'
 arch=('any')
