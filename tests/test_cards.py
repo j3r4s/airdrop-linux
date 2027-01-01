@@ -5,7 +5,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, "install.sh")
 VERSION = re.search(r"^OWLY=(\S+)", open(SCRIPT).read(), re.M)[1]
 TABLE = f"https://raw.githubusercontent.com/t4t5/owly/v{VERSION}/crates/owly-radio/drivers.toml"
-WIFI = {"shared": "stays connected, if", "concurrent": "stays connected\n"}
+WIFI = {"shared": "stays connected. AirDrop only", "concurrent": "stays connected\n"}
 
 
 def check(driver, device="ffff:ffff"):

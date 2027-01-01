@@ -348,7 +348,8 @@ class Daemon(engine.AwdlSoftMacDaemon):
                     try: p, anc, _, a = self.card.rx.recvmsg(65536, 64)
                     except OSError: break
                     self.late_us = max(0, int((time.time() - sum(x * y for x, y in zip(struct.unpack("qq", anc[0][2][:16]), (1, 1e-9)))) * 1e6)) if anc else 0
-                    if a[2] == 4 or len(p) < 29: continue
+                    # Nothing from another network: it would reach awdl0 as if it came by AirDrop.
+                    if a[2] == 4 or a[0] not in (self.card.ifname, self.card.cell_if) or len(p) < 29: continue
                     try: self.from_card(p)
                     except (struct.error, IndexError): self.stats["malformed"] += 1
         return 0

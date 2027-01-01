@@ -9,8 +9,9 @@ backends/bcm43602/awdl_engine.py
 backends/bcm43602/awdl_identity.py
   Unchanged copies of bcm4360-awdl-daemon.py and awdl_identity.py from omdrop-bcm4360 0.1.1,
   https://github.com/bydash-xyz/omdrop-bcm4360, Copyright (C) 2026 Dash Shi and contributors, GPL-2.0-only.
-  awdl_identity.py comes from omdrop-awdl, https://github.com/netmojo-systems/omdrop-awdl,
-  by Brent Kearney and contributors, GPL-2.0-only.
+  awdl_identity.py comes from omdrop-awdl 0.10.0, https://github.com/netmojo-systems/omdrop-awdl,
+  by Brent Kearney and contributors, GPL-2.0-only. omdrop-bcm4360 changed it: it finds a Wi-Fi
+  interface driven by wl, and skips radiotap0.
 
 omarchy/OmdropIcon.qml
   Changed 2027-01-01 from OmdropIcon.qml in Omdrop, https://github.com/netmojo-systems/omdrop-plugin:

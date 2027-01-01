@@ -9,11 +9,12 @@
 #   --yes            don't ask before installing
 #   --try-untested   also install on a card that is untested or known not to work
 #   --airdrop-icon   Omarchy only: rings instead of Omdrop's own icon in the bar
-#   --uninstall      remove everything this installed
+#   --uninstall      remove Omdrop and the radio backend
 #
 # Run it as your normal user. It asks for your password (sudo) when it needs it.
 # Everything is inside functions, so a download that is cut off does nothing.
 set -euo pipefail
+umask 022
 
 VERSION=0.3.0
 REPO=j3r4s/airdrop-linux
@@ -32,6 +33,7 @@ STATE=/var/lib/airdrop-linux          # what we installed, for updates and --uni
 HOOKS=/usr/lib/omdrop/radio
 CARDS_HELP=https://github.com/$REPO#wi-fi-cards
 WORK=
+SELF=${BASH_SOURCE[0]:-}                # empty under `curl | bash`; inside a function it would be "bash"
 
 if [[ -t 1 ]]; then B=$'\e[1m' R=$'\e[31m' Y=$'\e[33m' G=$'\e[32m' N=$'\e[0m'; else B='' R='' Y='' G='' N=''; fi
 step() { printf '%s==>%s %s%s\n' "$G" "$N$B" "$*" "$N"; }
@@ -75,7 +77,7 @@ cards() {
 # WIFI (what happens to the Wi-Fi connection meanwhile) and NOTE.
 # The Owly part follows crates/owly-radio/drivers.toml of the version above: first the ID, then the driver.
 classify() {
-  local shared="stays connected, if your access point is on channel 6, 44 or 149"
+  local shared="stays connected. AirDrop only works while it is on channel 6, 44 or 149"
   local off="disconnects while AirDrop is on, and comes back afterwards"
   BACKEND=owly STATUS=tested WIFI=$off NOTE=
   case $2 in
@@ -93,11 +95,12 @@ classify() {
   case $1 in
     brcmfmac | brcmsmac | wl | b43) BACKEND=none STATUS=none NOTE="No AirDrop driver exists for this Broadcom card." ;;
     mt7925e | rtw89_8851be | rtw89_8852ae | rtw89_8852be | rtw89_8852ce) WIFI=$shared ;;
-    ath9k) WIFI="stays connected, if your access point is on channel 6" ;;
+    ath9k) WIFI="stays connected. AirDrop only works while it is on channel 6" ;;
     iwlwifi) NOTE="Transfers are slow on Intel cards: 10-17 seconds for a photo." ;;
     mt76x2u | rtw88_8822be | rtw88_8822bu | rtw89_8922ae) ;;
     mt7921e) STATUS=untested NOTE="MediaTek MT7921/MT7922: unreliable, and it does not start on recent kernels (7.3)." ;;
     rtl8xxxu | rtw89_8852bu) STATUS=untested NOTE="It has worked on other computers." ;;
+    ath9k_htc) STATUS=untested WIFI="stays connected. AirDrop only works while it is on channel 6" NOTE="It has worked on other computers." ;;
     rtw88_8821au | rtw88_8821ce) STATUS=broken NOTE="Realtek RTL8821: no transfer completes, and Wi-Fi can be lost afterwards." ;;
     ath11k_pci | ath12k_wifi7_pci) STATUS=broken NOTE="This Qualcomm card's driver can't do what AirDrop needs." ;;
     *) STATUS=untested WIFI=$shared NOTE="Nobody has reported on this card yet." ;;
@@ -205,7 +208,7 @@ fetch() { # URL SHA256 FILE
 
 # This repository's own files: beside this script in a checkout, else the release with this script's version.
 source_dir() {
-  local here=${BASH_SOURCE[0]:-}
+  local here=$SELF
   if [[ -n $here && -f $here ]]; then
     here=$(cd "$(dirname "$here")" && pwd)
     if [[ -f $here/backends/bcm43602/bcm43602-awdld.py ]]; then SRC=$here; return; fi
@@ -300,12 +303,14 @@ install_arch() {
     mkdir -p "$WORK/pkg"; cp -r "$SRC"/backends/bcm43602/. "$SRC/LICENSE" "$SRC/NOTICE" "$SRC/packaging/arch/omdrop-bcm43602/PKGBUILD" "$WORK/pkg/"
     makepkg_in "$WORK/pkg"
     ((had)) || remember_package omdrop-bcm43602
-  elif ! pacman -Q omdrop-owl >/dev/null 2>&1; then        # omdrop-owl-bin provides it too
+  else
+    v=$(pacman -Q omdrop-owl 2>/dev/null) || true          # also finds omdrop-owl-bin, which provides it
+    if [[ -n $v && ( $v != "omdrop-owl-bin "* || $(vercmp "${v#* }" "$OWLY-1") -ge 0 ) ]]; then info "${v% *} is already installed."; return 0; fi
     have git || root pacman -S --needed --noconfirm git </dev/null
     git clone -q "$OWLY_AUR" "$WORK/aur" || die "Could not get omdrop-owl-bin from the AUR."
     git -C "$WORK/aur" checkout -q "$OWLY_AUR_COMMIT" || die "The AUR no longer has the version this installer expects."
     makepkg_in "$WORK/aur"
-    remember_package omdrop-owl-bin
+    [[ -n $v ]] || remember_package omdrop-owl-bin
   fi
 }
 
