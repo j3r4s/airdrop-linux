@@ -135,8 +135,9 @@ check_system() {
     *) die "This works on 64-bit Intel and AMD computers only." ;;
   esac
   [[ -d /run/systemd/system ]] || die "This needs systemd, and $OS doesn't run it."
-  local libc; libc=$(getconf GNU_LIBC_VERSION 2>/dev/null) || die "This needs glibc, and $OS uses another C library."
-  [[ $(printf '%s\n' 2.34 "${libc#* }" | sort -V | head -1) == 2.34 ]] || die "$OS is too old: this needs glibc 2.34 (Ubuntu 22.04, Debian 12, or newer)."
+  libc=$(getconf GNU_LIBC_VERSION 2>/dev/null) || die "This needs glibc, and $OS uses another C library."
+  libc=${libc#* }
+  [[ $(printf '%s\n' 2.34 "$libc" | sort -V | head -1) == 2.34 ]] || die "$OS is too old: this needs glibc 2.34 (Ubuntu 22.04, Debian 12, or newer)."
   if [[ -e /run/ostree-booted ]] || findmnt -no OPTIONS -T /usr 2>/dev/null | grep -qE '(^|,)ro(,|$)'; then
     die "$OS has a read-only /usr, and Omdrop only works from there."
   fi
@@ -182,13 +183,17 @@ install_tools() {
   for p in "${nice[@]}"; do pm_install "$p" || warn "$p could not be installed. AirDrop works without it, with fewer features."; done
 }
 
-pm_install() {
+pm_install() { # quiet, unless it fails
+  pm_run "$@" </dev/null >"$WORK/pm.log" 2>&1 || { tail -n 15 "$WORK/pm.log" >&2; return 1; }
+}
+
+pm_run() {
   case $PM in
     pacman) root pacman -S --needed --noconfirm "$@" ;;
     apt-get) root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "$@" ;;
     dnf) root dnf install -y -q "$@" ;;
     zypper) root zypper --non-interactive --quiet install --no-recommends "$@" ;;
-  esac </dev/null
+  esac
 }
 
 # ------------------------------------------------------------------- downloads
@@ -491,6 +496,9 @@ finish() {
     /usr/bin/omdrop doctor 2>&1 | sed 's/^/    /' || true
   fi
   ((!ASKLESS)) || warn "Your system can't show Accept and Decline buttons, so files sent while AirDrop is on are saved without asking."
+  if [[ $(printf '%s\n' 2.39 "$libc" | sort -V | head -1) != 2.39 ]]; then
+    info "On $OS each omdrop command also prints a line about \"weak version GLIBC_2.39\". It is harmless."
+  fi
   cat <<EOF
 
     ${B}Receive${N}   omdrop on                      visible to everyone nearby for 10 minutes

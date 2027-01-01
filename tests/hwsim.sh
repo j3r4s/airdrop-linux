@@ -15,6 +15,8 @@ bash install.sh --check
 bash install.sh --yes --try-untested
 /usr/bin/owly doctor || true
 /usr/bin/omdrop on 2 || bad "omdrop on"
+if command -v firewall-cmd >/dev/null; then sudo firewall-cmd --get-zone-of-interface=awdl0 | grep airdrop || bad "the firewall is closed"; fi
+if command -v ufw >/dev/null && sudo ufw status | grep -q '^Status: active'; then sudo ufw status | grep 8771 || bad "the firewall is closed"; fi
 ip -6 addr show dev awdl0 | grep fe80 || bad "awdl0 has no address"
 systemctl --user is-active airdrop-receiver || bad "the receiver is not running"
 /usr/bin/omdrop status
@@ -23,3 +25,8 @@ sudo timeout 10 tcpdump -i hwsim0 -c 3 -w /tmp/air.pcap 'wlan addr3 00:25:00:ff:
 /usr/bin/omdrop off || bad "omdrop off"
 [[ ! -e /sys/class/net/awdl0 ]] || bad "awdl0 is still there"
 echo "  ok  AirDrop went on, sent its frames, and went off"
+bash install.sh --uninstall --yes
+[[ ! -e /usr/bin/omdrop && ! -e /var/lib/airdrop-linux ]] || bad "something is left after removing it"
+if command -v firewall-cmd >/dev/null; then ! sudo firewall-cmd --permanent --get-zones | grep -w airdrop || bad "the firewall zone is left"; fi
+if command -v ufw >/dev/null; then ! sudo ufw status | grep 8771 || bad "the firewall rule is left"; fi
+echo "  ok  removed"

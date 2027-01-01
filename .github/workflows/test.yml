@@ -47,11 +47,12 @@ jobs:
       - uses: actions/checkout@v4
       - run: AIRDROP_LINUX_CARD="${{ env[matrix.card] }}" AIRDROP_LINUX_LIBEXEC="${{ startsWith(matrix.image, 'fedora') && '1' || '' }}" bash tests/container.sh ${{ matrix.image }}
   simulated-radio:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [fedora, debian, ubuntu]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq network-manager dbus-user-session tcpdump iw "linux-modules-extra-$(uname -r)" && sudo systemctl start NetworkManager
-      - run: |
-          sudo loginctl enable-linger "$USER"; export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
-          bash tests/hwsim.sh
+      - run: bash tests/vm.sh ${{ matrix.system }}

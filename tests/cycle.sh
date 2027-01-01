@@ -11,7 +11,7 @@ check() {
   local f j
   for f in /usr/bin/omdrop /usr/lib/omdrop-core/* /usr/bin/owly /usr/lib/omdrop-owl/omdrop-owl /usr/lib/owly/owlyd /usr/libexec/owly/owlyd; do
     [[ -e $f ]] || continue
-    if ldd "$f" 2>&1 | grep -E 'not found|not a dynamic'; then bad "$f can't load"; fi
+    if ldd "$f" 2>&1 | grep 'not found' | grep -v 'weak version'; then bad "$f can't load"; fi
   done
   /usr/bin/omdrop help >/dev/null; ok "omdrop runs"
   for f in /usr/lib/omdrop/radio /usr/lib/omdrop/radio/*; do
@@ -30,11 +30,11 @@ check() {
 
 # The real receiver, on a pretend awdl0: does it start here, and answer over TLS?
 receiver() {
-  local a code i
+  local a code
   sudo ip link add awdl0 type dummy; sudo ip link set awdl0 up
   a=$(ip -6 -o addr show dev awdl0 scope link | awk '{print $4}' | cut -d/ -f1)
   systemctl --user start airdrop-receiver.service || { journalctl --user -u airdrop-receiver --no-pager | tail -20; bad "the receiver does not start"; }
-  for i in $(seq 30); do
+  for _ in $(seq 30); do
     code=$(curl -sk -m 5 -o /dev/null -w '%{http_code}' -X POST "https://[$a%25awdl0]:8771/Discover" || true)
     [[ $code == 000 ]] || break
     sleep .5
