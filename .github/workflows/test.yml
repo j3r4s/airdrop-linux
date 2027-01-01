@@ -71,4 +71,4 @@ jobs:
             omdrop help >/dev/null; /usr/lib/omdrop/radio/probe --json
           done
           curl -fsSL "$url" | bash -s -- --uninstall --yes
-          ! command -v omdrop
+          [[ ! -e /usr/bin/omdrop && ! -e /usr/lib/omdrop && ! -e /var/lib/airdrop-linux ]]
