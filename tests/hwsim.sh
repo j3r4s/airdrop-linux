@@ -9,6 +9,7 @@ sudo iw reg set US
 sudo mkdir -p /etc/owly
 printf '[drivers.mac80211_hwsim]\nstatus = "untested"\nmode = "exclusive"\nchannels = [6]\n' | sudo tee /etc/owly/drivers.toml
 # There is no one at this screen to type a password.
+sudo mkdir -p /etc/polkit-1/rules.d
 echo 'polkit.addRule(function(a, s) { return polkit.Result.YES; });' | sudo tee /etc/polkit-1/rules.d/00-test.rules >/dev/null
 sudo systemctl restart polkit
 bash install.sh --check

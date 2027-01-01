@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 case $1 in
   *debian* | *ubuntu* | *mint*) prepare='apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq systemd systemd-sysv dbus dbus-user-session sudo network-manager curl' ;;
   *fedora*) prepare='dnf install -y -q systemd dbus-daemon sudo NetworkManager findutils util-linux' ;;
-  *opensuse*) prepare='zypper -nq install systemd dbus-1 sudo NetworkManager curl util-linux gawk findutils' ;;
+  *opensuse*) prepare='for i in 1 2 3; do zypper -nq --gpg-auto-import-keys refresh; zypper -nq install systemd dbus-1 sudo NetworkManager curl util-linux gawk findutils && break; sleep 5; done; command -v sudo' ;;
   *arch*) prepare='pacman -Syu --noconfirm --needed base-devel git sudo networkmanager' ;;
 esac
 docker build -q -t airdrop-test - <<D

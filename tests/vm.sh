@@ -8,7 +8,7 @@ case $1 in
     v=$(curl -fsSL $list/ | grep -oE 'href="[0-9]+/"' | grep -oE '[0-9]+' | sort -n | tail -1); dir=$list/$v/Cloud/x86_64/images/
     url=$dir$(curl -fsSL "$dir" | grep -oE 'Fedora-Cloud-Base-Generic-[0-9.-]+x86_64\.qcow2' | head -1)
     # shellcheck disable=SC2016
-    prepare='sudo dnf install -y -q "kernel-modules-internal-$(uname -r)" "kernel-modules-$(uname -r)" NetworkManager-wifi wpa_supplicant firewalld tcpdump iw && sudo systemctl start firewalld && getenforce' ;;
+    prepare='sudo dnf install -y -q "kernel-modules-internal-$(uname -r)" "kernel-modules-$(uname -r)" NetworkManager-wifi wpa_supplicant firewalld polkit tcpdump iw && sudo systemctl start firewalld && getenforce' ;;
   debian)
     url=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2
     prepare='sudo apt-get update -qq && sudo apt-get install -y -qq network-manager wpasupplicant tcpdump iw polkitd >/dev/null && sudo systemctl start NetworkManager' ;;

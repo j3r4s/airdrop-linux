@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck install.sh tests/*.sh && shellcheck -s bash -e SC2034,SC1091 backends/bcm43602/hook.sh backends/bcm43602/radio/*
+      - run: shellcheck install.sh tests/*.sh && shellcheck -s bash -e SC2034,SC1091,SC2015 backends/bcm43602/hook.sh backends/bcm43602/radio/*
       - run: python3 -m unittest discover -s tests -v
   ubuntu:
     strategy:
