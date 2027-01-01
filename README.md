@@ -82,7 +82,7 @@ Received files, your settings, AirDrop's certificate (`~/.omdrop`) and helper pr
 - On some cards, writes `/etc/owly/radio.toml`.
 - Changes no kernel module or firmware file. On the BCM43602 the running firmware's memory is changed until the driver is loaded again.
 
-**While it is on, this computer is visible to everyone nearby. Without a firewall, other programs on it that accept network connections, such as an SSH server, can be reached by people nearby too.** ufw and firewalld prevent that.
+**While it is on, this computer is visible to everyone nearby. Without a firewall, other programs on it that accept network connections, such as an SSH server, can be reached by people nearby too.** firewalld prevents that, and so does ufw, except for ports you have opened in it.
 
 ## Options
 

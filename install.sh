@@ -145,7 +145,11 @@ check_system() {
     die "$OS has a read-only /usr, and Omdrop only works from there."
   fi
   PM=
-  local p; for p in pacman apt-get dnf zypper; do if have $p; then PM=$p; break; fi; done
+  local p; for p in pacman apt-get dnf zypper; do
+    # Debian has a game called pacman, and the real one is packaged elsewhere too: it must manage this system.
+    [[ $p != pacman ]] || compgen -G '/var/lib/pacman/local/glibc-*' >/dev/null || continue
+    if have $p; then PM=$p; break; fi
+  done
   NM=0; if systemctl is-active --quiet NetworkManager; then NM=1; fi
 }
 
@@ -282,6 +286,9 @@ makepkg_in() { # DIR: build the PKGBUILD there and install it
   if ! have fakeroot || ! have makepkg || ! have git; then root pacman -S --needed --noconfirm base-devel git </dev/null; fi
   (cd "$1" && PKGDEST=$1 SRCDEST=$1 BUILDDIR=$1 makepkg -sf --noconfirm --needed </dev/null) || die "Building the package failed."
   local p; p=$(find "$1" -maxdepth 1 -name '*.pkg.tar*' ! -name '*-debug-*' | head -1)
+  # The other backend, if we installed it for another card: the two can't be installed together.
+  local o=omdrop-owl-bin; [[ $BACKEND != owly ]] || o=omdrop-bcm43602
+  if grep -qx "$o" "$STATE/packages" 2>/dev/null && pacman -Q "$o" >/dev/null 2>&1; then root pacman -R --noconfirm "$o" </dev/null || die "pacman could not remove $o."; fi
   root pacman -U --needed --noconfirm "$p" </dev/null || die "pacman could not install the radio backend. If it names a conflict, remove that package first."
 }
 
@@ -305,7 +312,11 @@ install_arch() {
     ((had)) || remember_package omdrop-bcm43602
   else
     v=$(pacman -Q omdrop-owl 2>/dev/null) || true          # also finds omdrop-owl-bin, which provides it
-    if [[ -n $v && ( $v != "omdrop-owl-bin "* || $(vercmp "${v#* }" "$OWLY-1") -ge 0 ) ]]; then info "${v% *} is already installed."; return 0; fi
+    if [[ -n $v && ( $v != "omdrop-owl-bin "* || $(vercmp "${v#* }" "$OWLY-1") -ge 0 ) ]]; then
+      info "${v% *} is already installed."
+      if [[ $(vercmp "${v#* }" "$OWLY-1") -lt 0 ]]; then warn "$v is older than Owly $OWLY. Update it from the AUR."; fi
+      return 0
+    fi
     have git || root pacman -S --needed --noconfirm git </dev/null
     git clone -q "$OWLY_AUR" "$WORK/aur" || die "Could not get omdrop-owl-bin from the AUR."
     git -C "$WORK/aur" checkout -q "$OWLY_AUR_COMMIT" || die "The AUR no longer has the version this installer expects."
@@ -328,6 +339,8 @@ reload_services() {
 # As root: Owly's settings for this card. Leaves settings that are already there alone.
 owly_settings() { # STATION UNTESTED
   local f=/etc/owly/radio.toml new=0
+  # Still exactly as we wrote it, perhaps for another card: start again.
+  if sha256sum -c --status "$STATE/radio.toml.sha256" 2>/dev/null; then rm -f "$f" "$STATE/radio.toml.sha256"; rmdir /etc/owly 2>/dev/null || true; fi
   [[ -n $1$2 ]] || return 0
   [[ -e $f ]] || new=1
   mkdir -p /etc/owly; touch "$f"
@@ -376,18 +389,23 @@ set_up_user() {
   mkdir -p "$HOME/Downloads"          # the receiver refuses to start without it
   if [[ -L $LINK && $(readlink "$LINK") == "$ICON_DIR" ]]; then ln -sfn /usr/share/omdrop "$LINK"; ICON=1; fi
   /usr/bin/omdrop setup </dev/null > "$WORK/setup.log" 2>&1 || { cat "$WORK/setup.log" >&2; die "omdrop setup failed."; }
+  if grep -q 'previous Omdrop plugin' "$WORK/setup.log"; then warn "An older Omdrop plugin is still in use. To replace it, run this in a terminal: /usr/bin/omdrop setup"; fi
   if ((first)); then
-    dl=$(xdg-user-dir DOWNLOAD 2>/dev/null || true)
+    # A folder chosen before an uninstall: setting it again also gives the receiver access to it.
+    dl=$(/usr/bin/omdrop dir 2>/dev/null || true)
+    if [[ ! -d $dl || $dl == "$HOME/Downloads" ]]; then dl=$(xdg-user-dir DOWNLOAD 2>/dev/null || true); fi
     if [[ -d $dl && $dl != "$HOME" && $dl != "$HOME/Downloads" ]]; then /usr/bin/omdrop dir "$dl" >/dev/null || true; fi
     # Omdrop's default is to save whatever anyone nearby sends. Asking needs notifications with buttons.
     if have omarchy || notify-send --help 2>/dev/null | grep -q -- --action; then /usr/bin/omdrop receive-mode ask >/dev/null || true
     else ASKLESS=1; fi
   fi
-  if ((ICON)) && have omarchy && [[ -L $LINK || ! -e $LINK ]]; then
-    mkdir -p "$ICON_DIR"
-    for f in /usr/share/omdrop/*; do ln -sfn "$f" "$ICON_DIR/${f##*/}"; done
-    rm -f "$ICON_DIR/OmdropIcon.qml"; cp "$SRC/omarchy/OmdropIcon.qml" "$ICON_DIR/"
-    ln -sfn "$ICON_DIR" "$LINK"
+  if ((ICON)) && have omarchy; then
+    if [[ ! -e $LINK && ! -L $LINK || $(readlink "$LINK" 2>/dev/null) == /usr/share/omdrop ]]; then
+      mkdir -p "$ICON_DIR"
+      for f in /usr/share/omdrop/*; do ln -sfn "$f" "$ICON_DIR/${f##*/}"; done
+      rm -f "$ICON_DIR/OmdropIcon.qml"; cp "$SRC/omarchy/OmdropIcon.qml" "$ICON_DIR/"
+      ln -sfn "$ICON_DIR" "$LINK"
+    else warn "The bar uses your own copy of Omdrop's plugin, so its icon was not changed."; fi
   fi
 }
 
@@ -434,6 +452,8 @@ uninstall() {
   if [[ -L $LINK && $(readlink "$LINK") == "$ICON_DIR" ]]; then ln -sfn /usr/share/omdrop "$LINK"; fi
   if ((!keep)) && [[ -L $LINK && $(readlink "$LINK") == /usr/share/omdrop ]]; then
     omarchy plugin disable netmojo.omdrop </dev/null >/dev/null 2>&1 || true
+    # Else a later install believes that the widget is still in the bar.
+    sed -i '/^widget_added=/d' "${XDG_CONFIG_HOME:-$HOME/.config}/omdrop/settings" 2>/dev/null || true
     rm -f "$LINK"
   fi
   if [[ -f $ICON_DIR/OmdropIcon.qml ]]; then

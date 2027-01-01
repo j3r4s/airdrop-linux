@@ -56,3 +56,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash tests/vm.sh ${{ matrix.system }}
+  published:                            # the command in the readme, answered on a terminal
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq network-manager dbus-user-session && sudo systemctl start NetworkManager
+      - run: |
+          sudo loginctl enable-linger "$USER"; export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
+          url=https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh
+          for card in "$OWLY_CARD" "$BCM_CARD"; do
+            export AIRDROP_LINUX_CARD=$card
+            echo y | script -qec "set -o pipefail; curl -fsSL $url | bash" /dev/null
+            omdrop help >/dev/null; /usr/lib/omdrop/radio/probe --json
+          done
+          curl -fsSL "$url" | bash -s -- --uninstall --yes
+          ! command -v omdrop

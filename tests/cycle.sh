@@ -46,6 +46,21 @@ receiver() {
 
 echo "== install"; bash install.sh --yes; check
 echo "== install again"; bash install.sh --yes; check
+echo "== a different card"                # the other backend replaces this one, and back
+mine=$AIRDROP_LINUX_CARD had=$bcm
+if ((bcm)); then
+  bcm=0 AIRDROP_LINUX_CARD=$'wlan0 iwlwifi 8086:095a\nwlan1 mt76x2u 0e8d:7612'; export AIRDROP_LINUX_CARD
+  bash install.sh --yes; check
+  grep -qx 'station = "wlan1"' /etc/owly/radio.toml || bad "Owly isn't told which card to use"
+  AIRDROP_LINUX_CARD='wlan0 mt76x2u 0e8d:7612' bash install.sh --yes
+  [[ ! -e /etc/owly/radio.toml ]] || bad "Owly still looks for the card that is gone"
+  ok "Owly's settings follow the card"
+else
+  bcm=1 AIRDROP_LINUX_CARD='wlan0 brcmfmac 14e4:43ba'; export AIRDROP_LINUX_CARD
+  bash install.sh --yes; check
+fi
+bcm=$had AIRDROP_LINUX_CARD=$mine; bash install.sh --yes; check
+
 echo "== uninstall"; sudo cp -r /var/lib/airdrop-linux /tmp/state; bash install.sh --uninstall --yes
 if [[ -f /tmp/state/files ]]; then
   while read -r f; do [[ ! -e $f && ! -L $f ]] || bad "$f is still there"; done < /tmp/state/files
