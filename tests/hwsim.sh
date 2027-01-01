@@ -22,7 +22,8 @@ ip -6 addr show dev awdl0 | grep fe80 || bad "awdl0 has no address"
 systemctl --user is-active airdrop-receiver || bad "the receiver is not running"
 /usr/bin/omdrop status
 sudo ip link set hwsim0 up
-sudo timeout 10 tcpdump -i hwsim0 -c 3 -w /tmp/air.pcap 'wlan addr3 00:25:00:ff:94:73' || bad "no AirDrop frames on the air"
+# Immediate: its buffer is sometimes never handed over in a virtual machine.
+sudo timeout 10 tcpdump --immediate-mode -i hwsim0 -c 3 -w /tmp/air.pcap 'wlan addr3 00:25:00:ff:94:73' || bad "no AirDrop frames on the air"
 /usr/bin/omdrop off || bad "omdrop off"
 [[ ! -e /sys/class/net/awdl0 ]] || bad "awdl0 is still there"
 echo "  ok  AirDrop went on, sent its frames, and went off"
